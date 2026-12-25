@@ -1,0 +1,8 @@
+{
+  "name": "Remix Personal Portfolio Webpage",
+  "description": "A clean and responsive personal portfolio website showcasing professional experience, contact links, and bio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,254 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Strict verified owner check (prevents email spoofing when email_verified is false)
+    function isOwner() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'ari905771@gmail.com';
+    }
+
+    function isOwnerPath(ownerUid) {
+      return isOwner() && request.auth.uid == ownerUid;
+    }
+
+    function isUserPath(userUid) {
+      return isVerifiedUser() && request.auth.uid == userUid;
+    }
+
+    function isValidOwnerMeta(data) {
+      return data.keys().hasAll(['ownerId', 'email', 'displayName', 'snippetCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'displayName', 'snippetCount', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId == request.auth.uid &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 200 &&
+        data.email == 'ari905771@gmail.com' &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 120 &&
+        data.snippetCount is int &&
+        data.snippetCount >= 0 &&
+        data.snippetCount <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSkill(skill) {
+      return skill is string &&
+        skill.size() >= 1 &&
+        skill.size() <= 20 &&
+        skill in ['general', 'secdef', 'python', 'java', 'javascript', 'sql', 'go', 'php', 'cpp', 'web', 'mobile', 'kotlin', 'android', 'ios', 'gamedev', 'debug', 'review', 'kimi'];
+    }
+
+    function isValidUnlockItem(item) {
+      return isValidSkill(item) ||
+        (item is string && item.size() >= 1 && item.size() <= 20 && item in ['files', 'gmail']);
+    }
+
+    function isValidCobySnippet(data) {
+      return data.keys().hasAll(['ownerId', 'skill', 'title', 'prompt', 'output', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'skill', 'title', 'prompt', 'output', 'createdAt']) &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId == request.auth.uid &&
+        isValidSkill(data.skill) &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 140 &&
+        data.prompt is string &&
+        data.prompt.size() >= 1 &&
+        data.prompt.size() <= 4000 &&
+        data.output is string &&
+        data.output.size() >= 1 &&
+        data.output.size() <= 20000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserAccount(data, userUid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'credits', 'fullAccessExpiresAtMs', 'fullAccessOrderRef', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'credits', 'fullAccessExpiresAtMs', 'fullAccessOrderRef', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == userUid &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 200 &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 120 &&
+        data.role is string &&
+        data.role.size() >= 1 &&
+        data.role.size() <= 20 &&
+        data.role == 'member' &&
+        data.credits is int &&
+        data.credits >= 0 &&
+        data.credits <= 200 &&
+        data.fullAccessExpiresAtMs is int &&
+        data.fullAccessExpiresAtMs >= 0 &&
+        data.fullAccessExpiresAtMs <= 9999999999999 &&
+        data.fullAccessOrderRef is string &&
+        data.fullAccessOrderRef.size() >= 1 &&
+        data.fullAccessOrderRef.size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUnlockedSkill(data, userUid, skillId) {
+      return data.keys().hasAll(['userId', 'skill', 'orderRef', 'priceLabel', 'unlockedAt']) &&
+        data.keys().hasOnly(['userId', 'skill', 'orderRef', 'priceLabel', 'unlockedAt']) &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == userUid &&
+        isValidUnlockItem(data.skill) &&
+        data.skill == skillId &&
+        data.orderRef is string &&
+        data.orderRef.size() >= 1 &&
+        data.orderRef.size() <= 80 &&
+        data.priceLabel is string &&
+        data.priceLabel.size() >= 1 &&
+        data.priceLabel.size() <= 40 &&
+        data.unlockedAt is timestamp;
+    }
+
+    // Owner metadata record (strict PII isolation: verified owner only)
+    match /owners/{ownerUid} {
+      allow get: if isOwnerPath(ownerUid) && isValidId(ownerUid);
+      allow list: if false;
+      allow create: if isOwnerPath(ownerUid) &&
+        isValidId(ownerUid) &&
+        isValidOwnerMeta(incoming()) &&
+        incoming().snippetCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(ownerUid) &&
+        isValidId(ownerUid) &&
+        isValidOwnerMeta(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['snippetCount', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      // Private Coby coding snippets (verified owner only)
+      match /cobySnippets/{snippetId} {
+        allow get: if isOwnerPath(ownerUid) && isValidId(ownerUid) && isValidId(snippetId);
+        allow list: if isOwnerPath(ownerUid) && existing().ownerId == request.auth.uid;
+        allow create: if isOwnerPath(ownerUid) &&
+          isValidId(ownerUid) &&
+          isValidId(snippetId) &&
+          isValidCobySnippet(incoming()) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/owners/$(ownerUid));
+        allow update: if isOwnerPath(ownerUid) &&
+          isValidId(ownerUid) &&
+          isValidId(snippetId) &&
+          isValidCobySnippet(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'skill']);
+        allow delete: if isOwnerPath(ownerUid) && isValidId(ownerUid) && isValidId(snippetId);
+      }
+    }
+
+    // Authenticated user profile, 200 trial credits, Full Access & purchased items
+    match /users/{userUid} {
+      allow get: if (isUserPath(userUid) || isOwner()) && isValidId(userUid);
+      allow list: if false;
+      allow create: if isUserPath(userUid) &&
+        isValidId(userUid) &&
+        isValidUserAccount(incoming(), userUid) &&
+        incoming().email == request.auth.token.email &&
+        incoming().credits == 200 &&
+        incoming().fullAccessExpiresAtMs == 0 &&
+        incoming().fullAccessOrderRef == 'NONE' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if (isUserPath(userUid) || isOwner()) &&
+        isValidId(userUid) &&
+        isValidUserAccount(incoming(), userUid) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])) ||
+          (
+            !existing().keys().hasAll(['credits', 'fullAccessExpiresAtMs', 'fullAccessOrderRef']) &&
+            (
+              (existing().keys().hasAll(['credits']) && incoming().credits == existing().credits) ||
+              (!existing().keys().hasAll(['credits']) && incoming().credits == 200)
+            ) &&
+            incoming().fullAccessExpiresAtMs == 0 &&
+            incoming().fullAccessOrderRef == 'NONE' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['credits', 'fullAccessExpiresAtMs', 'fullAccessOrderRef', 'updatedAt'])
+          ) ||
+          (
+            existing().keys().hasAll(['credits']) &&
+            incoming().credits <= existing().credits &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['credits', 'updatedAt'])
+          ) ||
+          (
+            isOwner() &&
+            incoming().fullAccessExpiresAtMs > 0 &&
+            incoming().fullAccessOrderRef != 'NONE' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullAccessExpiresAtMs', 'fullAccessOrderRef', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+
+      match /unlockedSkills/{skillId} {
+        allow get: if (isUserPath(userUid) || isOwner()) && isValidId(userUid) && isValidId(skillId);
+        allow list: if isVerifiedUser() && (isOwner() || (request.auth.uid == userUid && existing().userId == request.auth.uid));
+        allow create: if isOwner() &&
+          isValidId(userUid) &&
+          isValidId(skillId) &&
+          isValidUnlockedSkill(incoming(), userUid, skillId) &&
+          incoming().unlockedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userUid));
+        allow update: if false;
+        allow delete: if isOwner() && isValidId(userUid) && isValidId(skillId);
+      }
+    }
+  }
+}
